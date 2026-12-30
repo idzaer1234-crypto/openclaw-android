@@ -32,6 +32,7 @@ const server = http.createServer(async (req, res) => {
     try {
       const upstream = await fetch(gatewayUrl, {
         headers: { Accept: "application/json" },
+        redirect: "error",
         signal: controller.signal,
       });
       const body = await upstream.text();
