@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Agent Control Center</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0b1220;color:#e5edf8}
+    *{box-sizing:border-box}body{margin:0;padding:24px;max-width:1100px;margin-inline:auto}
+    header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+    h1{font-size:clamp(1.5rem,4vw,2.2rem);margin:0}.muted{color:#9aabc2}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:24px}
+    .card{background:#141f31;border:1px solid #26364d;border-radius:14px;padding:18px}
+    .label{font-size:.85rem;color:#9aabc2}.value{font-size:1.4rem;font-weight:700;margin-top:8px}
+    .status{display:inline-flex;align-items:center;gap:8px;border-radius:99px;padding:7px 11px;background:#26364d}
+    .dot{width:9px;height:9px;border-radius:50%;background:#8291a6}
+    .ok .dot{background:#39c98a}.bad .dot{background:#f0a34a}
+    button{background:#2c6be0;color:white;border:0;border-radius:9px;padding:10px 14px;font-weight:650}
+    button:focus-visible{outline:3px solid #91b8ff;outline-offset:3px}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1220;border-radius:10px;padding:12px;color:#b9c9de;max-height:260px;overflow:auto}
+    footer{margin-top:22px;color:#8798ae;font-size:.85rem}
+  </style>
+</head>
+<body>
+  <header>
+    <div><h1>Agent Control Center</h1><p class="muted">OpenClaw gateway · read-only monitor</p></div>
+    <button id="refresh" type="button">Refresh status</button>
+  </header>
+  <main>
+    <section class="grid" aria-live="polite">
+      <article class="card"><div class="label">Gateway status</div><div id="status" class="value status"><span class="dot"></span>Not checked</div></article>
+      <article class="card"><div class="label">HTTP response</div><div id="http" class="value">—</div></article>
+      <article class="card"><div class="label">Last checked</div><div id="checked" class="value">—</div></article>
+    </section>
+    <section class="card" style="margin-top:14px">
+      <div class="label">Gateway health response</div>
+      <pre id="details">Waiting for first health check…</pre>
+    </section>
+  </main>
+  <footer>Only live responses from the configured local gateway are displayed. A failed check is shown as unavailable, never as an invented agent status.</footer>
+  <script>
+    const statusEl=document.querySelector("#status");
+    const httpEl=document.querySelector("#http");
+    const checkedEl=document.querySelector("#checked");
+    const detailsEl=document.querySelector("#details");
+    async function refresh(){
+      document.querySelector("#refresh").disabled=true;
+      try{
+        const response=await fetch("/api/health",{cache:"no-store"});
+        const data=await response.json();
+        statusEl.className="value status "+(data.reachable?"ok":"bad");
+        statusEl.innerHTML='<span class="dot"></span>'+(data.reachable?"Gateway reachable":"Gateway unavailable");
+        httpEl.textContent=data.httpStatus??"No response";
+        checkedEl.textContent=data.checkedAt?new Date(data.checkedAt).toLocaleString():"—";
+        detailsEl.textContent=JSON.stringify(data.gateway??{error:data.error},null,2);
+      }catch(error){
+        statusEl.className="value status bad";
+        statusEl.innerHTML='<span class="dot"></span>Dashboard API error';
+        detailsEl.textContent=error.message;
+      }finally{document.querySelector("#refresh").disabled=false;}
+    }
+    document.querySelector("#refresh").addEventListener("click",refresh);
+    refresh();
+    setInterval(refresh,15000);
+  </script>
+</body>
+</html>
